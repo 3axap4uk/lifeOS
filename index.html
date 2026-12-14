@@ -1,0 +1,2365 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life OS · Командный центр</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#0b0c0e',
+            card: '#14161a',
+            cardAlt: '#191c22',
+            line: '#262a32',
+            lineSoft: '#1e2229',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0b0c0e;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .font-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot-matrix-header {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+
+    /* Строгий одноэкранный режим: скрыты все экраны, кроме активного */
+    .screen-view {
+      display: none;
+    }
+    .screen-view.is-active {
+      display: block;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-panel {
+      animation: fadeSlideUp 0.16s ease-out;
+    }
+  </style>
+</head>
+
+<body class="bg-canvas text-gray-100 min-h-screen flex justify-center">
+  <div class="w-full max-w-[460px] min-h-screen bg-canvas border-x border-lineSoft flex flex-col relative">
+
+    <!-- Верхняя шапка и строка синхронизации -->
+    <header class="sticky top-0 z-30 bg-canvas/95 backdrop-blur border-b border-line px-3.5 py-2.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          <span class="text-xs font-mono uppercase tracking-wider text-gray-300 truncate">Life OS · Web</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            id="btnManualSync"
+            class="text-[11px] font-mono text-gray-200 hover:text-white bg-card hover:bg-cardAlt border border-line rounded-lg px-2.5 py-1 transition cursor-pointer"
+          >
+            Синхр.
+          </button>
+          <button
+            type="button"
+            id="btnResetAll"
+            class="text-[11px] font-mono text-gray-400 hover:text-rose-300 bg-card hover:bg-cardAlt border border-line rounded-lg px-2.5 py-1 transition cursor-pointer"
+          >
+            Сброс
+          </button>
+        </div>
+      </div>
+
+      <!-- Строка статуса синхронизации, JSON экспорт/импорт и быстрая навигация в шапке -->
+      <div class="flex items-center justify-between gap-2 text-[11px] text-gray-400">
+        <span id="syncStatusText" class="font-mono text-emerald-400 truncate">Локально · готово</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            id="btnExportJson"
+            class="font-mono text-[11px] text-gray-300 hover:text-white bg-cardAlt border border-line rounded-md px-2 py-0.5 transition cursor-pointer"
+          >
+            JSON ↓
+          </button>
+          <button
+            type="button"
+            id="btnImportJson"
+            class="font-mono text-[11px] text-gray-300 hover:text-white bg-cardAlt border border-line rounded-md px-2 py-0.5 transition cursor-pointer"
+          >
+            JSON ↑
+          </button>
+          <input type="file" id="jsonFileInput" accept="application/json,.json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Навигация по разделам в шапке -->
+      <div class="grid grid-cols-5 gap-1 pt-0.5">
+        <button type="button" data-nav-tab="digest" class="top-nav-btn py-1.5 px-1 rounded-lg text-[11px] font-medium transition cursor-pointer">01 Digest</button>
+        <button type="button" data-nav-tab="money" class="top-nav-btn py-1.5 px-1 rounded-lg text-[11px] font-medium transition cursor-pointer">02 Money</button>
+        <button type="button" data-nav-tab="fitness" class="top-nav-btn py-1.5 px-1 rounded-lg text-[11px] font-medium transition cursor-pointer">03 Fitness</button>
+        <button type="button" data-nav-tab="notes" class="top-nav-btn py-1.5 px-1 rounded-lg text-[11px] font-medium transition cursor-pointer">04 Notes</button>
+        <button type="button" data-nav-tab="library" class="top-nav-btn py-1.5 px-1 rounded-lg text-[11px] font-medium transition cursor-pointer">05 Library</button>
+      </div>
+    </header>
+
+    <!-- Уведомление вместо alert() -->
+    <div
+      id="toastBox"
+      class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 max-w-[420px] w-[92%] bg-cardAlt border border-emerald-500/40 text-gray-100 text-xs px-3.5 py-2.5 rounded-xl shadow-xl flex items-center justify-between gap-2"
+    >
+      <span id="toastMessage" class="leading-snug"></span>
+      <button type="button" id="btnCloseToast" class="text-gray-400 hover:text-white text-xs font-mono px-1 cursor-pointer">✕</button>
+    </div>
+
+    <!-- Основная область: строго один активный экран -->
+    <main id="mainScreens" class="flex-1 px-4 pt-3.5 pb-24">
+
+      <!-- ===================================================================== -->
+      <!-- ЭКРАН 01 · DIGEST                                                     -->
+      <!-- ===================================================================== -->
+      <section id="screen-digest" data-screen="digest" class="screen-view space-y-3.5 animate-panel">
+        <!-- Шапка дня с цитатой -->
+        <div class="bg-card border border-line rounded-2xl p-4 dot-matrix-header space-y-3">
+          <div class="flex items-center justify-between text-xs text-gray-400">
+            <span class="font-mono uppercase tracking-wider">01 · Digest</span>
+            <span id="digestWeekday" class="font-mono">Воскресенье</span>
+          </div>
+          <div>
+            <h1 id="digestDateTitle" class="text-xl font-semibold tracking-tight text-white">13 декабря · Свод дня</h1>
+            <p class="text-xs text-gray-400 mt-1">Единый ввод за день и автоматическое распределение по разделам.</p>
+          </div>
+
+          <!-- Блок цитаты: переключение и редактирование -->
+          <div class="bg-canvas/90 border border-lineSoft rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Цитата</span>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  id="btnCycleQuote"
+                  title="Следующая цитата"
+                  class="text-[11px] font-mono text-gray-300 hover:text-white bg-card border border-line rounded-md px-2 py-0.5 transition cursor-pointer"
+                >
+                  ↻
+                </button>
+                <button
+                  type="button"
+                  id="btnEditQuoteToggle"
+                  class="text-[11px] text-gray-300 hover:text-white bg-card border border-line rounded-md px-2 py-0.5 transition cursor-pointer"
+                >
+                  Изменить
+                </button>
+              </div>
+            </div>
+
+            <p id="quoteDisplayText" class="text-xs text-gray-200 italic leading-relaxed"></p>
+
+            <div id="quoteEditBox" class="hidden space-y-2 pt-1">
+              <input
+                id="quoteInput"
+                type="text"
+                class="w-full bg-card text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-lg px-2.5 py-1.5"
+              />
+              <div class="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  id="btnSaveQuote"
+                  class="text-[11px] font-semibold bg-white text-gray-950 rounded-md px-2.5 py-1 cursor-pointer"
+                >
+                  Сохранить
+                </button>
+                <button
+                  type="button"
+                  id="btnCancelQuote"
+                  class="text-[11px] text-gray-400 hover:text-white bg-card border border-line rounded-md px-2 py-1 cursor-pointer"
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Карточка «Быстрый лог» -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="quickLogInput" class="text-xs font-semibold uppercase tracking-wider text-gray-300">
+              Быстрый лог
+            </label>
+          </div>
+
+          <textarea
+            id="quickLogInput"
+            rows="3"
+            class="w-full bg-canvas text-sm text-gray-100 placeholder-gray-500 border border-line focus:border-gray-400 focus:outline-none rounded-xl p-3 resize-none leading-relaxed"
+          ></textarea>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btnParseLog"
+              class="flex-1 bg-white text-gray-950 hover:bg-gray-200 font-semibold text-xs py-2.5 px-3.5 rounded-xl transition cursor-pointer"
+            >
+              Разобрать
+            </button>
+            <button
+              type="button"
+              id="btnClearLog"
+              class="bg-cardAlt hover:bg-[#22262f] text-gray-300 border border-line text-xs py-2.5 px-3 rounded-xl transition cursor-pointer"
+            >
+              Очистить
+            </button>
+          </div>
+
+          <!-- Список распознанных пунктов с чекбоксами и кнопкой сохранения в базы -->
+          <div id="parsedCandidatesBox" class="hidden bg-canvas border border-line rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">Распознано</span>
+              <span class="text-[11px] text-gray-500">Сними галочку с лишнего</span>
+            </div>
+            <div id="parsedCandidatesList" class="space-y-1.5"></div>
+            <button
+              type="button"
+              id="btnSaveParsedToDb"
+              class="w-full bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs py-2.5 px-3 rounded-xl transition cursor-pointer"
+            >
+              Сохранить в базы
+            </button>
+          </div>
+        </div>
+
+        <!-- Краткая сводка: Финансы -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Финансы</span>
+            <button
+              type="button"
+              data-go-tab="money"
+              class="go-tab-btn text-xs text-gray-300 hover:text-white bg-cardAlt hover:bg-[#22262f] border border-line px-2.5 py-1 rounded-lg transition cursor-pointer"
+            >
+              Money →
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5">
+              <div class="text-[11px] text-gray-400">Баланс</div>
+              <div id="digestBalance" class="font-num text-sm font-semibold text-white mt-0.5">0 ₽</div>
+            </div>
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5">
+              <div class="text-[11px] text-gray-400">Сегодня</div>
+              <div id="digestTodayExpense" class="font-num text-sm font-semibold text-rose-400 mt-0.5">0 ₽</div>
+            </div>
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5">
+              <div class="text-[11px] text-gray-400">Месяц</div>
+              <div id="digestMonthExpense" class="font-num text-sm font-semibold text-gray-200 mt-0.5">0 ₽</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Краткая сводка: Тренировка (без тоннажа) -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Тренировка</span>
+            <button
+              type="button"
+              data-go-tab="fitness"
+              class="go-tab-btn text-xs text-gray-300 hover:text-white bg-cardAlt hover:bg-[#22262f] border border-line px-2.5 py-1 rounded-lg transition cursor-pointer"
+            >
+              Fitness →
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 bg-canvas border border-lineSoft rounded-xl p-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="digestWorkoutStatus" class="text-xs font-medium px-2 py-0.5 rounded-md border"></span>
+                <span id="digestWorkoutProgram" class="text-sm font-semibold text-white"></span>
+              </div>
+              <div id="digestWorkoutSetsCount" class="text-xs text-gray-400 font-num mt-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Краткая сводка: Учеба и чтение -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Учеба и чтение</span>
+            <button
+              type="button"
+              data-go-tab="notes"
+              class="go-tab-btn text-xs text-gray-300 hover:text-white bg-cardAlt hover:bg-[#22262f] border border-line px-2.5 py-1 rounded-lg transition cursor-pointer"
+            >
+              Eng Notes →
+            </button>
+            <button type="button" data-go-tab="library" class="go-tab-btn text-xs text-gray-300 hover:text-white bg-cardAlt hover:bg-[#22262f] border border-line px-2.5 py-1 rounded-lg transition cursor-pointer">
+              Library →
+            </button>
+          </div>
+
+          <div class="space-y-1.5 text-xs">
+            <div class="flex items-center justify-between bg-canvas border border-lineSoft rounded-xl px-3 py-2">
+              <span class="text-gray-400">Тема</span>
+              <span id="digestStudyTopic" class="text-white font-medium text-right truncate max-w-[65%]">—</span>
+            </div>
+            <div class="flex items-center justify-between bg-canvas border border-lineSoft rounded-xl px-3 py-2">
+              <span class="text-gray-400">Книга</span>
+              <span id="digestStudyBook" class="text-white font-medium text-right truncate max-w-[65%]">—</span>
+            </div>
+            <div class="flex items-center justify-between bg-canvas border border-lineSoft rounded-xl px-3 py-2">
+              <span class="text-gray-400">Подкаст</span>
+              <span id="digestStudyPodcast" class="text-white font-medium text-right truncate max-w-[65%]">—</span>
+            </div>
+          </div>
+
+          <div class="pt-1 border-t border-lineSoft space-y-1.5">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-gray-400">На повтор</div>
+            <div id="digestRepeatNotesList" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- ЭКРАН 02 · MONEY                                                      -->
+      <!-- ===================================================================== -->
+      <section id="screen-money" data-screen="money" class="screen-view space-y-3.5 animate-panel">
+        <div class="bg-card border border-line rounded-2xl p-4 dot-matrix-header">
+          <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
+            <span class="font-mono uppercase tracking-wider">02 · Money</span>
+            <span class="font-mono">Учет</span>
+          </div>
+          <h2 class="text-lg font-semibold text-white">Доходы и расходы</h2>
+        </div>
+
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="bg-canvas border border-lineSoft rounded-xl p-3">
+            <div class="text-xs text-gray-400">Баланс</div>
+            <div id="moneyBalanceValue" class="font-num text-2xl font-bold text-white mt-0.5">0 ₽</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5">
+              <div class="text-[11px] text-gray-400">Доходы</div>
+              <div id="moneyIncomeValue" class="font-num text-xs font-semibold text-emerald-400 mt-1">+0 ₽</div>
+            </div>
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5">
+              <div class="text-[11px] text-gray-400">Сегодня</div>
+              <div id="moneyTodayExpenseValue" class="font-num text-xs font-semibold text-rose-400 mt-1">-0 ₽</div>
+            </div>
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5">
+              <div class="text-[11px] text-gray-400">Месяц</div>
+              <div id="moneyMonthExpenseValue" class="font-num text-xs font-semibold text-rose-400 mt-1">-0 ₽</div>
+            </div>
+          </div>
+        </div>
+
+        <form id="moneyForm" class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-gray-300">Новая операция</div>
+
+          <div class="grid grid-cols-2 gap-1.5 bg-canvas p-1 rounded-xl border border-line">
+            <button type="button" id="txTypeExpenseBtn" class="py-2 text-xs font-semibold rounded-lg transition cursor-pointer">Расход</button>
+            <button type="button" id="txTypeIncomeBtn" class="py-2 text-xs font-semibold rounded-lg transition cursor-pointer">Доход</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="txAmountInput" class="block text-[11px] text-gray-400 mb-1">Сумма (₽)</label>
+              <input
+                id="txAmountInput"
+                type="number"
+                min="0.01"
+                step="any"
+                required
+                class="w-full bg-canvas font-num text-sm text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+              />
+            </div>
+            <div>
+              <label for="txDateInput" class="block text-[11px] text-gray-400 mb-1">Дата</label>
+              <input
+                id="txDateInput"
+                type="date"
+                required
+                class="w-full bg-canvas font-num text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2.5"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="txCategorySelect" class="block text-[11px] text-gray-400 mb-1">Категория</label>
+            <select
+              id="txCategorySelect"
+              class="w-full bg-canvas text-xs text-white border border-line rounded-xl px-3 py-2 focus:outline-none"
+            ></select>
+          </div>
+
+          <div>
+            <label for="txCommentInput" class="block text-[11px] text-gray-400 mb-1">Комментарий</label>
+            <input
+              id="txCommentInput"
+              type="text"
+              class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+            />
+          </div>
+
+          <button
+            type="submit"
+            class="w-full bg-white hover:bg-gray-200 text-gray-950 font-semibold text-xs py-2.5 px-4 rounded-xl transition cursor-pointer"
+          >
+            Добавить
+          </button>
+        </form>
+
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-gray-300">Операции</div>
+          <div id="moneyTransactionsList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- ЭКРАН 03 · FITNESS (БЕЗ ТОННАЖА)                                      -->
+      <!-- ===================================================================== -->
+      <section id="screen-fitness" data-screen="fitness" class="screen-view space-y-3.5 animate-panel">
+        <div class="bg-card border border-line rounded-2xl p-4 dot-matrix-header">
+          <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
+            <span class="font-mono uppercase tracking-wider">03 · Fitness</span>
+            <span id="workoutCurrentDate" class="font-mono">2026-12-13</span>
+          </div>
+          <h2 class="text-lg font-semibold text-white">Тренировки</h2>
+        </div>
+
+        <!-- Сессия / статус отдыха -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Статус дня</span>
+            <span id="fitnessDayStatusBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-md border"></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="btnMarkWorkoutActive"
+              class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer"
+            >
+              Тренировка
+            </button>
+            <button
+              type="button"
+              id="btnMarkWorkoutRest"
+              class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer"
+            >
+              Отдых
+            </button>
+          </div>
+
+          <div>
+            <label for="workoutProgramInput" class="block text-[11px] text-gray-400 mb-1">Программа / заметка</label>
+            <input
+              id="workoutProgramInput"
+              type="text"
+              class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+            />
+          </div>
+
+          <button
+            type="button"
+            id="btnArchiveWorkoutSession"
+            class="w-full bg-cardAlt hover:bg-[#22262f] text-gray-200 border border-line font-medium text-xs py-2 px-3 rounded-xl transition cursor-pointer"
+          >
+            Записать тренировку в историю
+          </button>
+        </div>
+
+        <!-- Добавление подходов -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Подходы</span>
+            <span id="fitnessSetsCounter" class="text-xs font-mono text-gray-400">0 подходов</span>
+          </div>
+
+          <form id="setAddForm" class="bg-canvas border border-lineSoft rounded-xl p-3 space-y-2.5">
+            <div>
+              <label for="setExerciseInput" class="block text-[11px] text-gray-400 mb-1">Упражнение</label>
+              <input
+                id="setExerciseInput"
+                type="text"
+                required
+                class="w-full bg-card text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="setWeightInput" class="block text-[11px] text-gray-400 mb-1">Вес (кг)</label>
+                <input
+                  id="setWeightInput"
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  class="w-full bg-card font-num text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label for="setRepsInput" class="block text-[11px] text-gray-400 mb-1">Повторения</label>
+                <input
+                  id="setRepsInput"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  class="w-full bg-card font-num text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full bg-white hover:bg-gray-200 text-gray-950 font-semibold text-xs py-2 px-3 rounded-xl transition cursor-pointer"
+            >
+              + Подход
+            </button>
+          </form>
+
+          <div id="fitnessSetsList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- История тренировок -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-gray-300">История</div>
+          <div id="fitnessHistoryList" class="space-y-1.5"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- ЭКРАН 04 · ENG NOTES                                                  -->
+      <!-- ===================================================================== -->
+      <section id="screen-notes" data-screen="notes" class="screen-view space-y-3.5 animate-panel">
+        <div class="bg-card border border-line rounded-2xl p-4 dot-matrix-header flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-mono uppercase tracking-wider text-gray-400 mb-1">04 · Eng Notes</div>
+            <h2 class="text-lg font-semibold text-white">Инженерные конспекты</h2>
+          </div>
+          <button
+            type="button"
+            id="btnNewNote"
+            class="shrink-0 bg-white hover:bg-gray-200 text-gray-950 font-semibold text-xs px-3 py-2 rounded-xl transition cursor-pointer"
+          >
+            + Конспект
+          </button>
+        </div>
+
+        <!-- Фильтры и поиск -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-2.5">
+          <input
+            id="notesSearchInput"
+            type="text"
+            placeholder="Поиск..."
+            class="w-full bg-canvas text-xs text-white placeholder-gray-500 border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"
+          />
+          <div class="grid grid-cols-2 gap-2">
+            <select
+              id="notesDisciplineFilter"
+              class="w-full bg-canvas text-xs text-white border border-line rounded-xl px-2.5 py-2 focus:outline-none"
+            >
+              <option value="Все">Все дисциплины</option>
+              <option value="Физика">Физика</option>
+              <option value="Радиотехника">Радиотехника</option>
+              <option value="Математика">Математика</option>
+              <option value="Информатика/Сети">Информатика/Сети</option>
+              <option value="Другое">Другое</option>
+            </select>
+
+            <select
+              id="notesStatusFilter"
+              class="w-full bg-canvas text-xs text-white border border-line rounded-xl px-2.5 py-2 focus:outline-none"
+            >
+              <option value="Все">Все статусы</option>
+              <option value="Новый">Новый</option>
+              <option value="Разобрано">Разобрано</option>
+              <option value="Закреплено">Закреплено</option>
+              <option value="Повторить">Повторить</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Список конспектов -->
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-2">
+          <div class="text-xs font-semibold uppercase tracking-wider text-gray-300">Список тем</div>
+          <div id="notesListContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- Просмотр / редактирование конспекта -->
+        <div id="noteInspectorCard" class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="noteInspectorTitle" class="text-xs font-semibold uppercase tracking-wider text-gray-300">Конспект</span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                id="btnToggleNoteEdit"
+                class="text-xs bg-cardAlt hover:bg-[#22262f] text-gray-200 border border-line px-2.5 py-1 rounded-lg transition cursor-pointer"
+              >
+                Редактировать
+              </button>
+              <button
+                type="button"
+                id="btnDeleteNote"
+                class="text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg transition cursor-pointer"
+              >
+                Удалить
+              </button>
+            </div>
+          </div>
+
+          <div id="noteReadView" class="space-y-2.5"></div>
+
+          <form id="noteForm" class="hidden space-y-2.5">
+            <div>
+              <label for="noteTitleField" class="block text-[11px] text-gray-400 mb-1">Заголовок</label>
+              <input
+                id="noteTitleField"
+                type="text"
+                required
+                class="w-full bg-canvas text-xs text-white border border-line rounded-xl px-3 py-2 focus:outline-none"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="noteDisciplineField" class="block text-[11px] text-gray-400 mb-1">Дисциплина</label>
+                <select
+                  id="noteDisciplineField"
+                  class="w-full bg-canvas text-xs text-white border border-line rounded-xl px-2.5 py-2 focus:outline-none"
+                >
+                  <option value="Физика">Физика</option>
+                  <option value="Радиотехника">Радиотехника</option>
+                  <option value="Математика">Математика</option>
+                  <option value="Информатика/Сети">Информатика/Сети</option>
+                  <option value="Другое">Другое</option>
+                </select>
+              </div>
+              <div>
+                <label for="noteStatusField" class="block text-[11px] text-gray-400 mb-1">Статус</label>
+                <select
+                  id="noteStatusField"
+                  class="w-full bg-canvas text-xs text-white border border-line rounded-xl px-2.5 py-2 focus:outline-none"
+                >
+                  <option value="Новый">Новый</option>
+                  <option value="Разобрано">Разобрано</option>
+                  <option value="Закреплено">Закреплено</option>
+                  <option value="Повторить">Повторить</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="noteEssenceField" class="block text-[11px] text-gray-400 mb-1">Суть</label>
+              <textarea
+                id="noteEssenceField"
+                rows="2"
+                class="w-full bg-canvas text-xs text-white border border-line rounded-xl p-2.5 focus:outline-none"
+              ></textarea>
+            </div>
+
+            <div>
+              <label for="noteFormulasField" class="block text-[11px] text-gray-400 mb-1">Формулы и величины</label>
+              <textarea
+                id="noteFormulasField"
+                rows="2"
+                class="w-full bg-canvas font-num text-xs text-white border border-line rounded-xl p-2.5 focus:outline-none"
+              ></textarea>
+            </div>
+
+            <div>
+              <label for="notePracticeField" class="block text-[11px] text-gray-400 mb-1">Практика и ограничения</label>
+              <textarea
+                id="notePracticeField"
+                rows="2"
+                class="w-full bg-canvas text-xs text-white border border-line rounded-xl p-2.5 focus:outline-none"
+              ></textarea>
+            </div>
+
+            <div>
+              <label for="noteQuestionsField" class="block text-[11px] text-gray-400 mb-1">Вопросы для самопроверки</label>
+              <textarea
+                id="noteQuestionsField"
+                rows="2"
+                class="w-full bg-canvas text-xs text-white border border-line rounded-xl p-2.5 focus:outline-none"
+              ></textarea>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button
+                type="submit"
+                class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs py-2.5 px-3 rounded-xl transition cursor-pointer"
+              >
+                Сохранить
+              </button>
+              <button
+                type="button"
+                id="btnCancelNoteForm"
+                class="bg-cardAlt hover:bg-[#22262f] text-gray-300 border border-line text-xs py-2.5 px-3 rounded-xl transition cursor-pointer"
+              >
+                Отмена
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- ЭКРАН 05 · LIBRARY                                                    -->
+      <!-- ===================================================================== -->
+      <section id="screen-library" data-screen="library" class="screen-view space-y-3.5 animate-panel">
+        <div class="bg-card border border-line rounded-2xl p-4 dot-matrix-header">
+          <div class="text-xs text-gray-400 mb-1"><span class="font-mono uppercase tracking-wider">05 · Library</span></div>
+          <h2 class="text-lg font-semibold text-white">Книги и подкасты</h2>
+        </div>
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Книги</span>
+            <button type="button" id="btnNewBook" class="text-xs text-gray-300 hover:text-white bg-cardAlt hover:bg-[#22262f] border border-line px-2.5 py-1 rounded-lg transition cursor-pointer">+ Добавить</button>
+          </div>
+          <form id="formBook" class="hidden bg-canvas border border-lineSoft rounded-xl p-3 space-y-2.5">
+            <div>
+              <label for="bookTitle" class="block text-[11px] text-gray-400 mb-1">Название</label>
+              <input id="bookTitle" type="text" required class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="bookPages" class="block text-[11px] text-gray-400 mb-1">Прочитано страниц</label>
+              <input id="bookPages" type="number" min="0" step="1" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2" />
+            </div>
+            <div>
+              <label for="bookTotal" class="block text-[11px] text-gray-400 mb-1">Всего страниц</label>
+              <input id="bookTotal" type="number" min="0" step="1" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2" />
+            </div>
+            </div>
+            <div>
+              <label for="bookStatus" class="block text-[11px] text-gray-400 mb-1">Статус</label>
+              <select id="bookStatus" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"><option value="Читаю">Читаю</option><option value="Прочитано">Прочитано</option></select>
+            </div>
+            <div>
+              <label for="bookNote" class="block text-[11px] text-gray-400 mb-1">Заметки</label>
+              <textarea id="bookNote" rows="3" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"></textarea>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs py-2.5 px-3 rounded-xl transition cursor-pointer">Сохранить</button>
+              <button type="button" id="btnCancelBook" class="bg-cardAlt hover:bg-[#22262f] text-gray-300 border border-line text-xs py-2.5 px-3 rounded-xl transition cursor-pointer">Отмена</button>
+            </div>
+          </form>
+          <div id="listBook" class="space-y-1.5"></div>
+        </div>
+        <div class="bg-card border border-line rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-300">Подкасты</span>
+            <button type="button" id="btnNewPodcast" class="text-xs text-gray-300 hover:text-white bg-cardAlt hover:bg-[#22262f] border border-line px-2.5 py-1 rounded-lg transition cursor-pointer">+ Добавить</button>
+          </div>
+          <form id="formPodcast" class="hidden bg-canvas border border-lineSoft rounded-xl p-3 space-y-2.5">
+            <div>
+              <label for="podcastTitle" class="block text-[11px] text-gray-400 mb-1">Название</label>
+              <input id="podcastTitle" type="text" required class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2" />
+            </div>
+            <div>
+              <label for="podcastTime" class="block text-[11px] text-gray-400 mb-1">Остановился на</label>
+              <input id="podcastTime" type="text" placeholder="42:10" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2" />
+            </div>
+            <div>
+              <label for="podcastStatus" class="block text-[11px] text-gray-400 mb-1">Статус</label>
+              <select id="podcastStatus" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"><option value="Слушаю">Слушаю</option><option value="Прослушано">Прослушано</option></select>
+            </div>
+            <div>
+              <label for="podcastIdea" class="block text-[11px] text-gray-400 mb-1">Главная мысль</label>
+              <textarea id="podcastIdea" rows="3" class="w-full bg-canvas text-xs text-white border border-line focus:border-gray-400 focus:outline-none rounded-xl px-3 py-2"></textarea>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-semibold text-xs py-2.5 px-3 rounded-xl transition cursor-pointer">Сохранить</button>
+              <button type="button" id="btnCancelPodcast" class="bg-cardAlt hover:bg-[#22262f] text-gray-300 border border-line text-xs py-2.5 px-3 rounded-xl transition cursor-pointer">Отмена</button>
+            </div>
+          </form>
+          <div id="listPodcast" class="space-y-1.5"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Нижняя панель навигации -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[460px] z-40 bg-card/95 backdrop-blur border-t border-line px-2 py-2">
+      <div class="grid grid-cols-5 gap-1">
+        <button type="button" data-nav-tab="digest" class="bottom-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl transition cursor-pointer">
+          <span class="text-[10px] font-mono opacity-75">01</span>
+          <span class="text-xs font-semibold mt-0.5">Digest</span>
+        </button>
+        <button type="button" data-nav-tab="money" class="bottom-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl transition cursor-pointer">
+          <span class="text-[10px] font-mono opacity-75">02</span>
+          <span class="text-xs font-semibold mt-0.5">Money</span>
+        </button>
+        <button type="button" data-nav-tab="fitness" class="bottom-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl transition cursor-pointer">
+          <span class="text-[10px] font-mono opacity-75">03</span>
+          <span class="text-xs font-semibold mt-0.5">Fitness</span>
+        </button>
+        <button type="button" data-nav-tab="notes" class="bottom-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl transition cursor-pointer">
+          <span class="text-[10px] font-mono opacity-75">04</span>
+          <span class="text-xs font-semibold mt-0.5">Eng Notes</span>
+        </button>
+        <button type="button" data-nav-tab="library" class="bottom-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl transition cursor-pointer">
+          <span class="text-[10px] font-mono opacity-75">05</span>
+          <span class="text-xs font-semibold mt-0.5">Library</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const STORAGE_KEY = 'life_os_command_center_state_v1';
+        // Локальная дата устройства в формате ГГГГ-ММ-ДД
+        function getTodayISO() {
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+        let TODAY_DATE = getTodayISO();
+        const CATEGORIES = ['Еда', 'Авто/Топливо', 'Спортпит/Зал', 'Учеба/Книги', 'Дом/Связь', 'Прочее'];
+        const QUOTES = [
+          'Сложность — враг надёжности.',
+          'Сначала разберись в физике явления, затем пиши модель.',
+          'Дисциплина побеждает редкие всплески мотивации.'
+        ];
+
+        let toastTimer = null;
+        let currentCandidates = [];
+
+        function getDefaultState() {
+          return {
+            activeScreen: 'digest',
+            lastSync: 'сегодня, локально',
+            quoteIndex: 0,
+            quoteText: QUOTES[0],
+            dailyStudy: {
+              topic: '',
+              book: '',
+              podcast: ''
+            },
+            library: { books: [], podcasts: [] },
+            transactions: [
+              { id: 1, type: 'income', amount: 85000, category: 'Прочее', date: '2026-12-05', comment: 'Поступление' },
+              { id: 2, type: 'expense', amount: 4200, category: 'Авто/Топливо', date: '2026-12-08', comment: 'Топливо' },
+              { id: 3, type: 'expense', amount: 1850, category: 'Учеба/Книги', date: '2026-12-11', comment: 'Книга' }
+            ],
+            txType: 'expense',
+            workout: {
+              date: TODAY_DATE,
+              isRest: false,
+              program: 'Fullbody A',
+              dirty: false,
+              sets: [
+                { id: 101, exercise: 'Жим лежа', weight: 80, reps: 8 },
+                { id: 102, exercise: 'Приседания', weight: 100, reps: 6 }
+              ]
+            },
+            workoutHistory: [
+              { id: 11, date: '2026-12-11', label: 'Fullbody B', setsCount: 4, isRest: false },
+              { id: 12, date: '2026-12-09', label: 'Fullbody A', setsCount: 5, isRest: false }
+            ],
+            notes: [
+              {
+                id: 1,
+                title: 'Формирование сетей и адресация',
+                discipline: 'Информатика/Сети',
+                status: 'Повторить',
+                essence: 'Разделение широковещательных доменов и маршрутизация пакетов между сегментами.',
+                formulas: 'Хостов в подсети = 2^(32 - префикс) - 2',
+                practice: 'Проверка маски, шлюза и конфликтов IP перед запуском узлов.',
+                questions: 'Зачем нужна маска сети и как определяется адрес подсети?'
+              },
+              {
+                id: 2,
+                title: 'Резонанс в колебательном контуре',
+                discipline: 'Радиотехника',
+                status: 'Разобрано',
+                essence: 'Компенсация реактивных сопротивлений индуктивности и емкости на резонансной частоте.',
+                formulas: 'f0 = 1 / (2 · π · √(L · C))',
+                practice: 'Влияние активного сопротивления катушки на полосу пропускания.',
+                questions: 'Что происходит с импедансом последовательного контура при резонансе?'
+              }
+            ],
+            selectedNoteId: 1,
+            noteEditing: false,
+            noteCreating: false
+          };
+        }
+
+        function loadState() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return getDefaultState();
+            const parsed = JSON.parse(raw);
+            return Object.assign(getDefaultState(), parsed || {});
+          } catch (err) {
+            return getDefaultState();
+          }
+        }
+
+        let appState = loadState();
+
+        // Новый день: прошлая сессия уходит в историю, статус дня начинается заново
+        function rollWorkoutDay() {
+          const w = appState.workout;
+          if (w.date === TODAY_DATE) return false;
+          // dirty === undefined: данные прошлой версии, переносим, если есть подходы или отдых
+          const keep = w.dirty !== undefined ? w.dirty : w.sets.length > 0 || w.isRest;
+          if (keep) {
+            appState.workoutHistory.unshift({
+              id: Date.now(),
+              date: w.date,
+              label: w.program || (w.isRest ? 'Отдых' : 'Тренировка'),
+              setsCount: w.sets.length,
+              isRest: Boolean(w.isRest)
+            });
+          }
+          appState.workout = { date: TODAY_DATE, isRest: false, program: '', sets: [], dirty: false };
+          return true;
+        }
+
+        // «Тема» в Digest относится только к текущему дню
+        function rollStudyDay() {
+          const study = appState.dailyStudy;
+          if (study.date === TODAY_DATE) return false;
+          // без даты (прошлая версия) записи считаются сегодняшними
+          appState.dailyStudy = study.date
+            ? { topic: '', date: TODAY_DATE }
+            : Object.assign({}, study, { date: TODAY_DATE });
+          return true;
+        }
+
+        // Убирает из Digest темы, конспектов которых больше нет
+        function syncStudyTopic() {
+          const titles = appState.notes.map((n) => n.title);
+          appState.dailyStudy.topic = String(appState.dailyStudy.topic || '')
+            .split('; ')
+            .filter((t) => titles.includes(t))
+            .join('; ');
+        }
+
+        function renderDigestDate() {
+          const now = new Date();
+          const weekday = now.toLocaleDateString('ru-RU', { weekday: 'long' });
+          document.getElementById('digestWeekday').textContent = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+          document.getElementById('digestDateTitle').textContent =
+            `${now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} · Свод дня`;
+        }
+
+        // Проверяет смену даты, пока приложение открыто
+        function refreshToday() {
+          const now = getTodayISO();
+          if (now === TODAY_DATE) return;
+          const dateInput = document.getElementById('txDateInput');
+          if (dateInput && dateInput.value === TODAY_DATE) dateInput.value = now;
+          TODAY_DATE = now;
+          rollWorkoutDay();
+          rollStudyDay();
+          saveState();
+          renderCurrentScreen(appState.activeScreen);
+        }
+
+        function saveState(syncLabel) {
+          try {
+            if (syncLabel) {
+              appState.lastSync = syncLabel;
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            const el = document.getElementById('syncStatusText');
+            if (el) {
+              el.textContent = `Синхр.: ${appState.lastSync}`;
+            }
+          } catch (err) {
+            showToast('Ошибка записи в локальное хранилище.');
+          }
+        }
+
+        function showToast(message) {
+          try {
+            const box = document.getElementById('toastBox');
+            const text = document.getElementById('toastMessage');
+            if (!box || !text) return;
+            text.textContent = message;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+              box.classList.add('hidden');
+            }, 3000);
+          } catch (err) {
+            // Игнорируем сбой уведомления
+          }
+        }
+
+        function formatRub(val) {
+          const num = Number(val) || 0;
+          const formatted = Number.isInteger(num)
+            ? num.toLocaleString('ru-RU')
+            : num.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+          return `${formatted} ₽`;
+        }
+
+        function escapeHtml(str) {
+          return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        // =====================================================================
+        // СТРОГИЙ ОДНОЭКРАННЫЙ РЕЖИМ И НАВИГАЦИЯ
+        // =====================================================================
+        function setActiveScreen(screenName) {
+          try {
+            const valid = ['digest', 'money', 'fitness', 'notes', 'library'];
+            const target = valid.includes(screenName) ? screenName : 'digest';
+            appState.activeScreen = target;
+            saveState();
+
+            document.querySelectorAll('[data-screen]').forEach((sec) => {
+              const isMatch = sec.getAttribute('data-screen') === target;
+              sec.classList.toggle('is-active', isMatch);
+            });
+
+            document.querySelectorAll('.top-nav-btn').forEach((btn) => {
+              const active = btn.getAttribute('data-nav-tab') === target;
+              btn.className = `top-nav-btn py-1.5 px-1 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+                active ? 'bg-white text-gray-950 font-semibold' : 'bg-card text-gray-400 hover:text-white border border-lineSoft'
+              }`;
+            });
+
+            document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
+              const active = btn.getAttribute('data-nav-tab') === target;
+              btn.className = `bottom-nav-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl transition cursor-pointer ${
+                active ? 'bg-white text-gray-950 font-semibold' : 'text-gray-400 hover:text-white'
+              }`;
+            });
+
+            window.scrollTo({ top: 0, behavior: 'auto' });
+            renderCurrentScreen(target);
+          } catch (err) {
+            showToast('Ошибка переключения экрана.');
+          }
+        }
+
+        // =====================================================================
+        // ЭКРАН 05 · LIBRARY
+        // =====================================================================
+        const LIBRARY = {
+          books: { kind: 'Book', active: 'Читаю', fields: { title: 'bookTitle', pages: 'bookPages', total: 'bookTotal', status: 'bookStatus', note: 'bookNote' } },
+          podcasts: { kind: 'Podcast', active: 'Слушаю', fields: { title: 'podcastTitle', time: 'podcastTime', status: 'podcastStatus', idea: 'podcastIdea' } }
+        };
+        const editingId = { books: null, podcasts: null };
+
+        function normalizeTitle(t) {
+          return String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/[«»"']/g, '').trim();
+        }
+
+        // Последняя обновлённая книга или подкаст в работе
+        function currentItem(type) {
+          return appState.library[type]
+            .filter((x) => x.status === LIBRARY[type].active)
+            .sort((a, b) => b.updated - a.updated)[0];
+        }
+
+        function pagesLabel(book) {
+          if (!book.pages) return '';
+          return book.total ? `${book.pages}/${book.total} стр.` : `${book.pages} стр.`;
+        }
+
+        // Создаёт запись или обновляет существующую с тем же названием
+        function upsertLibrary(type, data) {
+          const list = appState.library[type];
+          const name = normalizeTitle(data.title);
+          let item = name ? list.find((x) => normalizeTitle(x.title) === name) : currentItem(type);
+          if (!item) {
+            item = {
+              id: Date.now() + Math.random(),
+              title: data.title || (type === 'books' ? 'Книга' : 'Подкаст'),
+              status: LIBRARY[type].active,
+              updated: 0
+            };
+            list.unshift(item);
+          }
+          if (data.pages) item.pages = data.pagesMode === 'set' ? data.pages : (item.pages || 0) + data.pages;
+          if (item.total && item.pages > item.total) item.pages = item.total;
+          if (data.time) item.time = data.time;
+          item.updated = Date.now();
+        }
+
+        // Переносит книгу и подкаст из прошлой версии в Library
+        function migrateLibrary() {
+          const study = appState.dailyStudy;
+          const moved = Boolean(study.book || study.podcast);
+          if (study.book) upsertLibrary('books', { title: study.book });
+          if (study.podcast) upsertLibrary('podcasts', { title: study.podcast });
+          delete study.book;
+          delete study.podcast;
+          return moved;
+        }
+
+        function closeLibraryForm(type) {
+          editingId[type] = null;
+          document.getElementById(`form${LIBRARY[type].kind}`).classList.add('hidden');
+        }
+
+        function openLibraryForm(type, item) {
+          const cfg = LIBRARY[type];
+          editingId[type] = item ? item.id : null;
+          Object.entries(cfg.fields).forEach(([key, id]) => {
+            const fallback = key === 'status' ? cfg.active : '';
+            document.getElementById(id).value = item && item[key] ? item[key] : fallback;
+          });
+          const form = document.getElementById(`form${cfg.kind}`);
+          form.classList.remove('hidden');
+          form.scrollIntoView({ block: 'center' });
+        }
+
+        function renderLibrary() {
+          Object.entries(LIBRARY).forEach(([type, cfg]) => {
+            const box = document.getElementById(`list${cfg.kind}`);
+            const items = [...appState.library[type]].sort(
+              (a, b) => (b.status === cfg.active) - (a.status === cfg.active) || b.updated - a.updated
+            );
+            if (items.length === 0) {
+              box.innerHTML = `<div class="text-xs text-gray-500 py-1">Пока пусто.</div>`;
+              return;
+            }
+            box.innerHTML = items
+              .map((x) => {
+                const progress = type === 'books' ? pagesLabel(x) : x.time ? `на ${x.time}` : '';
+                const text = type === 'books' ? x.note : x.idea;
+                const percent = type === 'books' && x.total ? Math.min(100, Math.round(((x.pages || 0) / x.total) * 100)) : null;
+                return `
+                <div class="bg-canvas border border-lineSoft rounded-xl px-3 py-2 text-xs space-y-1.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <button type="button" data-edit="${x.id}" class="min-w-0 flex-1 text-left cursor-pointer">
+                      <span class="block font-medium text-white break-words">${escapeHtml(x.title)}</span>
+                      <span class="block font-mono text-[11px] text-gray-500">${escapeHtml([x.status, progress].filter(Boolean).join(' · '))}</span>
+                    </button>
+                    <button type="button" data-del="${x.id}" aria-label="Удалить" class="text-gray-500 hover:text-rose-400 font-mono px-1.5 py-1 rounded-lg hover:bg-cardAlt transition cursor-pointer">✕</button>
+                  </div>
+                  ${percent === null ? '' : `<div class="h-1 rounded-full bg-cardAlt overflow-hidden"><div class="h-1 bg-emerald-500" style="width:${percent}%"></div></div>`}
+                  ${text ? `<div class="text-gray-400 whitespace-pre-line break-words">${escapeHtml(text)}</div>` : ''}
+                </div>`;
+              })
+              .join('');
+
+            box.querySelectorAll('[data-edit]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                openLibraryForm(type, appState.library[type].find((x) => String(x.id) === btn.getAttribute('data-edit')));
+              });
+            });
+            box.querySelectorAll('[data-del]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-del');
+                appState.library[type] = appState.library[type].filter((x) => String(x.id) !== id);
+                if (String(editingId[type]) === id) closeLibraryForm(type);
+                saveState('сегодня, локально');
+                renderLibrary();
+                showToast('Запись удалена.');
+              });
+            });
+          });
+        }
+
+        // =====================================================================
+        // ЛОГИКА ПАРСЕРА ДНЕВНОГО ЛОГА: parseDailyLogText
+        // =====================================================================
+        function cleanSegmentText(seg) {
+          return seg
+            .replace(/\b(покушал|потратил|оплатил|заплатил|разобрал|прочитал|прослушал|в зале|на)\b/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+
+        function detectExpenseCategory(text) {
+          const t = text.toLowerCase();
+          if (/обед|ужин|завтрак|кофе|еда|покушал|продукты|перекус|чай/.test(t)) return 'Еда';
+          if (/бензин|топливо|такси|метро|авто|проезд/.test(t)) return 'Авто/Топливо';
+          if (/зал|абонемент|спортпит|протеин|креатин/.test(t)) return 'Спортпит/Зал';
+          if (/книг|курс|учеб|тетрад|конспект/.test(t)) return 'Учеба/Книги';
+          if (/связь|интернет|квартплат|дом|жкх/.test(t)) return 'Дом/Связь';
+          return 'Прочее';
+        }
+
+        // \b в JavaScript не работает с кириллицей, поэтому границы слов заданы явно
+        const INCOME_RE = /(?<![а-яё])(доход[а-яё]*|зп|зарплат[а-яё]*|аванс[а-яё]*|пришл[а-яё]*|получил[а-яё]*|начислил[а-яё]*)(?![а-яё])/i;
+        const SPEND_RE = /(?<![а-яё])(потратил|оплатил|заплатил|купил|отдал|расход)[а-яё]*/i;
+
+        const CURRENCY_AFTER_RE = /^\s*(₽|руб[а-яё]*|р(?![а-яё]))/i;
+        // Число перед такой единицей не является суммой
+        const UNIT_AFTER_RE = /^\s*(%|(час[а-яё]*|ч|минут[а-яё]*|мин|секунд[а-яё]*|сек|кг|км|повтор[а-яё]*|подход[а-яё]*|раза?|страниц[а-яё]*|стр|глав[а-яё]*|год[а-яё]*|г)(?![а-яё]))/i;
+        const STUDY_RE = /подкаст|аудио|(?<![а-яё])тем[ауы](?![а-яё])|читал|слушал|разобра|лекци/i;
+        const EXERCISE_RE = /жим|присед|тяга|подтяг|отжим|подход|повтор|fullbody|фуллбоди|турник|кардио|(?<![а-яё])бег/i;
+        const GYM_GOODS_RE = /абонемент|спортпит|протеин|креатин/i;
+
+        // Возвращает первую денежную сумму в куске текста или null
+        function findAmount(part) {
+          const re = /\d{1,3}(?:[  ]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g;
+          const hasVerb = SPEND_RE.test(part) || INCOME_RE.test(part);
+          let m;
+          while ((m = re.exec(part))) {
+            const before = part.slice(0, m.index);
+            let after = part.slice(m.index + m[0].length);
+            let token = m[0];
+            let amount = parseFloat(token.replace(/[  ]/g, '').replace(',', '.'));
+
+            // 85к, 85 тыс
+            const thousands = after.match(/^\s?(тыс[а-яё]*\.?|к(?![а-яёa-z])|k(?![а-яёa-z]))/i);
+            if (thousands) {
+              amount *= 1000;
+              token += thousands[0];
+              after = after.slice(thousands[0].length);
+            }
+            if (!(amount > 0)) continue;
+
+            const currency = Boolean(thousands) || CURRENCY_AFTER_RE.test(after);
+            if (!currency) {
+              // часть слова, адреса, времени или записи вида 80х8, 80 х 8
+              if (/[a-zа-яё\/.:]$/i.test(before) || /^([a-zа-яё]|[\/.:\-]\d|-[а-яё])/i.test(after)) continue;
+              if (/\d\s*[xх×*]\s*$/i.test(before) || /^\s*[xх×*]\s*\d/i.test(after)) continue;
+              if (UNIT_AFTER_RE.test(after)) continue;
+              if (/(стр\.?|страниц[аеу]?)\s*$/i.test(before)) continue;
+              if (!hasVerb) {
+                if (STUDY_RE.test(part)) continue;
+                if (EXERCISE_RE.test(part) && !GYM_GOODS_RE.test(part)) continue;
+                // похоже на год и нет слов о трате
+                if (/^(19|20)\d\d$/.test(token) && detectExpenseCategory(part) === 'Прочее') continue;
+              }
+            }
+            return { amount, token };
+          }
+          return null;
+        }
+
+        function extractTransactionsFromSegment(segment) {
+          const results = [];
+          let prevType = 'expense';
+          // Ищем суммы с возможным соединением через '+' (например: "обед 330 + кофе 280")
+          const parts = segment.split('+');
+          parts.forEach((part) => {
+            const p = part.trim();
+            if (!p) return;
+
+            // Тип части: глагол траты > слово дохода > категория расхода > тип предыдущей части
+            let type = prevType;
+            if (SPEND_RE.test(p)) type = 'expense';
+            else if (INCOME_RE.test(p)) type = 'income';
+            else if (detectExpenseCategory(p) !== 'Прочее') type = 'expense';
+            prevType = type;
+
+            const found = findAmount(p);
+            if (found) {
+                const { amount } = found;
+                const label = p
+                  .replace(found.token, '')
+                  .replace(/(?<![а-яё])(на|по|руб[а-яё]*|р)(?![а-яё])\.?|₽/gi, ' ')
+                  .replace(/\s+/g, ' ')
+                  .trim();
+                const category = type === 'income' ? 'Прочее' : detectExpenseCategory(p + ' ' + segment);
+                results.push({
+                  type,
+                  amount,
+                  category,
+                  comment: label || (type === 'income' ? 'Поступление' : category)
+                });
+            }
+          });
+          return results;
+        }
+
+        const TOPIC_RE = /(?<![а-яё])тем[ауы](?![а-яё])\s*[:\-–—]?\s*(.+)$/i;
+        // С этих слов начинается уже другая запись, а не продолжение темы
+        const NEW_ENTRY_RE = /^(был|сходил|пошел|пошёл|не\s+пош|зал|в\s+зал|без\s+зал|тренировк|отдых|выходн|подкаст|аудио|прослушал|слушал|прочитал|читал|книг|обед|ужин|завтрак|кофе|такси|бензин|доход|зп|зарплат|аванс|пришл|получил|начислил|потратил|оплатил|заплатил|купил)/i;
+
+        // Делит лог на записи; запятые внутри названия темы не разрывают её
+        function splitLogSegments(text) {
+          const result = [];
+          text.split(/[;\n]+/).forEach((chunk) => {
+            let topicOpen = false;
+            chunk.split(/(,(?!\d))/).reduce((list, piece) => {
+              if (piece === ',') return list;
+              const part = piece.trim();
+              if (!part) return list;
+              const continues = topicOpen && !TOPIC_RE.test(part) && !NEW_ENTRY_RE.test(part) && !/подкаст|аудио/i.test(part) && !findAmount(part);
+              if (continues) {
+                result[result.length - 1] += `, ${part}`;
+              } else {
+                result.push(part);
+                topicOpen = TOPIC_RE.test(part);
+              }
+              return list;
+            }, null);
+          });
+          return result;
+        }
+
+        function parseDailyLogText(rawText) {
+          const text = String(rawText || '').trim();
+          if (!text) return [];
+
+          const items = [];
+          const segments = splitLogSegments(text);
+
+          segments.forEach((seg, idx) => {
+            const topicMatch = seg.match(TOPIC_RE);
+            // Слова внутри названия темы не считаются тренировкой или подкастом
+            const lower = (topicMatch ? seg.slice(0, topicMatch.index) : seg).toLowerCase();
+
+            // 1. Доходы и расходы (включая суммы через '+' в одном сегменте)
+            const transactions = extractTransactionsFromSegment(seg);
+            transactions.forEach((tx, tIdx) => {
+              const isIncome = tx.type === 'income';
+              items.push({
+                id: `tx_${idx}_${tIdx}_${Math.random().toString(36).slice(2, 7)}`,
+                kind: 'transaction',
+                checked: true,
+                title: isIncome ? `Доход · ${tx.comment}` : `Расход · ${tx.category} (${tx.comment})`,
+                meta: `${isIncome ? '+' : '-'}${formatRub(tx.amount)}`,
+                payload: {
+                  type: tx.type,
+                  amount: tx.amount,
+                  category: tx.category,
+                  date: TODAY_DATE,
+                  comment: tx.comment
+                }
+              });
+            });
+
+            // 2. Тренировка или день отдыха / отсутствие тренировки
+            const isRestOrSkip = /(отдых|выходн|без\s+зала|не\s+пошел|не\s+пошёл|пропуск|восстановлен)/i.test(lower);
+            const hasWorkoutWord = /(зал|тренировк|fullbody|фуллбоди|турник|бег|кардио|силовая)/i.test(lower);
+
+            if (isRestOrSkip) {
+              items.push({
+                id: `fit_rest_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                kind: 'workout_rest',
+                checked: true,
+                title: 'Тренировка · Отдых',
+                meta: seg,
+                payload: {
+                  isRest: true,
+                  program: seg
+                }
+              });
+            } else if (hasWorkoutWord) {
+              let program = seg;
+              if (/fullbody\s*a|фуллбоди\s*а/i.test(lower)) program = 'Fullbody A';
+              else if (/fullbody\s*b|фуллбоди\s*б/i.test(lower)) program = 'Fullbody B';
+              else program = cleanSegmentText(seg) || 'Тренировка';
+
+              items.push({
+                id: `fit_act_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                kind: 'workout_active',
+                checked: true,
+                title: `Тренировка · ${program}`,
+                meta: 'Тренировка',
+                payload: {
+                  isRest: false,
+                  program
+                }
+              });
+            }
+
+            // 3. Тема после маркера "тема" (например: "тема формирование сети")
+            if (topicMatch && topicMatch[1]) {
+              const topicName = topicMatch[1].trim();
+              items.push({
+                id: `topic_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                kind: 'topic',
+                checked: true,
+                title: `Тема · ${topicName}`,
+                meta: 'Учеба',
+                payload: {
+                  topic: topicName
+                }
+              });
+            }
+
+            // 4. Подкаст / аудио (например: "подкаст Соколовский 42:10")
+            const hasPodcastMarker = /(подкаст|аудио)/i.test(lower);
+            const known = (type) => appState.library[type].some((x) => lower.includes(normalizeTitle(x.title)));
+            const timeMatch = seg.match(/(?:на\s+)?(\d{1,2}(?::\d{2}){1,2}|\d+\s*мин[а-яё]*)/i);
+            const isPodcast = hasPodcastMarker || (!topicMatch && Boolean(timeMatch) && known('podcasts'));
+
+            if (isPodcast) {
+              const name = seg
+                .replace(timeMatch ? timeMatch[0] : '', ' ')
+                .replace(/(?<![а-яё])(подкаст[а-яё]*|аудио|прослушал[а-яё]*|послушал[а-яё]*|слушал[а-яё]*|дослушал[а-яё]*|остановился)(?![а-яё])/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .replace(/^[\s:\-–—]+|[\s:\-–—]+$/g, '');
+              const time = timeMatch ? timeMatch[1] : '';
+
+              items.push({
+                id: `podcast_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                kind: 'podcast',
+                checked: true,
+                title: `Подкаст · ${name || 'текущий'}`,
+                meta: time || 'Аудио',
+                payload: { title: name, time }
+              });
+            }
+
+            // 5. Книга (например: "антихрупкость 30 страниц" или "антихрупкость стр 120")
+            const setMatch = seg.match(/(?:(?<![а-яё])(?:до|на)\s+(\d+)\s*(?:стр\.?|страниц[а-яё]*)|(?<![а-яё])(?:стр\.?|страниц[аеу])\s*(\d+))/i);
+            const addMatch = setMatch ? null : seg.match(/(\d+)\s*(?:стр(?![а-яё])\.?|страниц[а-яё]*)/i);
+            const pageMatch = setMatch || addMatch;
+            const bookWord = /(книг|прочитал|читал|дочитал)/i.test(lower);
+            const boughtBook = SPEND_RE.test(seg) && !pageMatch;
+
+            if (!topicMatch && !isPodcast && !boughtBook && (pageMatch || bookWord)) {
+              const bookTitle = seg
+                .replace(pageMatch ? pageMatch[0] : '', ' ')
+                .replace(/(?<![а-яё])(прочитал[а-яё]*|читал[а-яё]*|дочитал[а-яё]*|почитал[а-яё]*|книг[а-яё]*)(?![а-яё])/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .replace(/^[\s:\-–—]+|[\s:\-–—]+$/g, '');
+              const pages = pageMatch ? Number(pageMatch[1] || pageMatch[2]) : 0;
+
+              items.push({
+                id: `book_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+                kind: 'book',
+                checked: true,
+                title: `Книга · ${bookTitle || 'текущая'}`,
+                meta: pages ? (setMatch ? `стр. ${pages}` : `+${pages} стр.`) : 'Чтение',
+                payload: { title: bookTitle, pages, pagesMode: setMatch ? 'set' : 'add' }
+              });
+            }
+          });
+
+          return items;
+        }
+
+        function renderParsedCandidates(items) {
+          const box = document.getElementById('parsedCandidatesBox');
+          const list = document.getElementById('parsedCandidatesList');
+          if (!box || !list) return;
+
+          if (!items || items.length === 0) {
+            list.innerHTML = `<div class="text-xs text-gray-500 py-1">Ничего не распознано.</div>`;
+            box.classList.remove('hidden');
+            return;
+          }
+
+          list.innerHTML = items
+            .map(
+              (item) => `
+              <label class="flex items-center justify-between gap-2 bg-card border border-lineSoft rounded-xl px-3 py-2 text-xs cursor-pointer">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    data-cand-id="${escapeHtml(item.id)}"
+                    ${item.checked ? 'checked' : ''}
+                    class="cand-checkbox w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0"
+                  />
+                  <span class="text-white font-medium truncate">${escapeHtml(item.title)}</span>
+                </span>
+                <span class="font-num text-[11px] text-gray-400 shrink-0">${escapeHtml(item.meta)}</span>
+              </label>
+            `
+            )
+            .join('');
+
+          list.querySelectorAll('.cand-checkbox').forEach((cb) => {
+            cb.addEventListener('change', (e) => {
+              const id = e.target.getAttribute('data-cand-id');
+              const found = currentCandidates.find((c) => c.id === id);
+              if (found) found.checked = e.target.checked;
+            });
+          });
+
+          box.classList.remove('hidden');
+        }
+
+        function saveSelectedCandidatesToDb() {
+          const selected = currentCandidates.filter((c) => c.checked);
+          if (selected.length === 0) {
+            showToast('Нет выбранных пунктов для сохранения.');
+            return;
+          }
+
+          let savedCount = 0;
+
+          selected.forEach((item) => {
+            if (item.kind === 'transaction') {
+              appState.transactions.unshift({
+                id: Date.now() + Math.random(),
+                type: item.payload.type,
+                amount: item.payload.amount,
+                category: item.payload.category,
+                date: TODAY_DATE,
+                comment: item.payload.comment
+              });
+              savedCount++;
+            } else if (item.kind === 'workout_rest') {
+              appState.workout.date = TODAY_DATE;
+              appState.workout.isRest = true;
+              appState.workout.program = item.payload.program || 'Отдых';
+              appState.workout.sets = [];
+              appState.workout.dirty = true;
+              savedCount++;
+            } else if (item.kind === 'workout_active') {
+              appState.workout.date = TODAY_DATE;
+              appState.workout.isRest = false;
+              appState.workout.program = item.payload.program;
+              appState.workout.dirty = true;
+              savedCount++;
+            } else if (item.kind === 'topic') {
+              appState.dailyStudy.topic = selected.filter((c) => c.kind === 'topic').map((c) => c.payload.topic).join('; ');
+              appState.notes.unshift({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                title: item.payload.topic,
+                discipline: 'Другое',
+                status: 'Новый',
+                essence: '',
+                formulas: '',
+                practice: '',
+                questions: ''
+              });
+              savedCount++;
+            } else if (item.kind === 'podcast') {
+              upsertLibrary('podcasts', item.payload);
+              savedCount++;
+            } else if (item.kind === 'book') {
+              upsertLibrary('books', item.payload);
+              savedCount++;
+            }
+          });
+
+          currentCandidates = [];
+          document.getElementById('quickLogInput').value = '';
+          document.getElementById('parsedCandidatesBox').classList.add('hidden');
+          saveState('сегодня, локально');
+          renderCurrentScreen(appState.activeScreen);
+          showToast(`Сохранено в базы: ${savedCount}`);
+        }
+
+        // =====================================================================
+        // РАСЧЕТЫ И РЕНДЕР ЭКРАНА 01 · DIGEST
+        // =====================================================================
+        function calcFinanceMetrics() {
+          let income = 0;
+          let monthExpense = 0;
+          let todayExpense = 0;
+
+          appState.transactions.forEach((tx) => {
+            const amt = Number(tx.amount) || 0;
+            if (tx.type === 'income') {
+              income += amt;
+            } else {
+              monthExpense += amt;
+              if (tx.date === TODAY_DATE) {
+                todayExpense += amt;
+              }
+            }
+          });
+
+          return {
+            balance: income - monthExpense,
+            income,
+            todayExpense,
+            monthExpense
+          };
+        }
+
+        function renderDigest() {
+          renderDigestDate();
+          syncStudyTopic();
+          document.getElementById('quoteDisplayText').textContent = `«${appState.quoteText}»`;
+          document.getElementById('quoteInput').value = appState.quoteText;
+
+          const fin = calcFinanceMetrics();
+          document.getElementById('digestBalance').textContent = formatRub(fin.balance);
+          document.getElementById('digestTodayExpense').textContent = formatRub(fin.todayExpense);
+          document.getElementById('digestMonthExpense').textContent = formatRub(fin.monthExpense);
+
+          const statusEl = document.getElementById('digestWorkoutStatus');
+          const progEl = document.getElementById('digestWorkoutProgram');
+          const setsEl = document.getElementById('digestWorkoutSetsCount');
+
+          if (appState.workout.isRest) {
+            statusEl.textContent = 'Отдых';
+            statusEl.className = 'text-xs font-medium px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30';
+            progEl.textContent = appState.workout.program || 'Отдых';
+            setsEl.textContent = 'Подходов: 0';
+          } else {
+            statusEl.textContent = 'Тренировка';
+            statusEl.className = 'text-xs font-medium px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            progEl.textContent = appState.workout.program || 'Тренировка';
+            setsEl.textContent = `Подходов: ${appState.workout.sets.length}`;
+          }
+
+          document.getElementById('digestStudyTopic').textContent = appState.dailyStudy.topic || '—';
+          const book = currentItem('books');
+          const podcast = currentItem('podcasts');
+          document.getElementById('digestStudyBook').textContent = book
+            ? [book.title, pagesLabel(book)].filter(Boolean).join(' · ')
+            : '—';
+          document.getElementById('digestStudyPodcast').textContent = podcast
+            ? [podcast.title, podcast.time].filter(Boolean).join(' · ')
+            : '—';
+
+          const repeatNotes = appState.notes.filter((n) => n.status === 'Повторить');
+          const repeatBox = document.getElementById('digestRepeatNotesList');
+          if (repeatNotes.length === 0) {
+            repeatBox.innerHTML = `<div class="text-xs text-gray-500">Нет тем со статусом «Повторить».</div>`;
+          } else {
+            repeatBox.innerHTML = repeatNotes
+              .map(
+                (n) => `
+                <button
+                  type="button"
+                  data-open-note-id="${n.id}"
+                  class="digest-repeat-item w-full flex items-center justify-between gap-2 bg-canvas hover:bg-cardAlt border border-lineSoft rounded-xl px-3 py-2 text-left transition cursor-pointer"
+                >
+                  <span class="text-xs text-gray-200 truncate">${escapeHtml(n.title)}</span>
+                  <span class="text-[11px] text-amber-300 shrink-0">${escapeHtml(n.discipline)}</span>
+                </button>
+              `
+              )
+              .join('');
+
+            repeatBox.querySelectorAll('.digest-repeat-item').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = Number(btn.getAttribute('data-open-note-id'));
+                appState.selectedNoteId = id;
+                appState.noteEditing = false;
+                appState.noteCreating = false;
+                setActiveScreen('notes');
+              });
+            });
+          }
+        }
+
+        // =====================================================================
+        // РЕНДЕР И ЛОГИКА ЭКРАНА 02 · MONEY
+        // =====================================================================
+        function syncTxTypeButtons() {
+          const expBtn = document.getElementById('txTypeExpenseBtn');
+          const incBtn = document.getElementById('txTypeIncomeBtn');
+          if (appState.txType === 'expense') {
+            expBtn.className = 'py-2 text-xs font-semibold rounded-lg bg-white text-gray-950 transition cursor-pointer';
+            incBtn.className = 'py-2 text-xs font-semibold rounded-lg text-gray-400 hover:text-white transition cursor-pointer';
+          } else {
+            incBtn.className = 'py-2 text-xs font-semibold rounded-lg bg-emerald-400 text-gray-950 transition cursor-pointer';
+            expBtn.className = 'py-2 text-xs font-semibold rounded-lg text-gray-400 hover:text-white transition cursor-pointer';
+          }
+        }
+
+        function renderMoney() {
+          syncTxTypeButtons();
+
+          const catSelect = document.getElementById('txCategorySelect');
+          if (catSelect.options.length === 0) {
+            catSelect.innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+          }
+
+          const dateInput = document.getElementById('txDateInput');
+          if (!dateInput.value) {
+            dateInput.value = TODAY_DATE;
+          }
+
+          const fin = calcFinanceMetrics();
+          document.getElementById('moneyBalanceValue').textContent = formatRub(fin.balance);
+          document.getElementById('moneyIncomeValue').textContent = `+${formatRub(fin.income)}`;
+          document.getElementById('moneyTodayExpenseValue').textContent = `-${formatRub(fin.todayExpense)}`;
+          document.getElementById('moneyMonthExpenseValue').textContent = `-${formatRub(fin.monthExpense)}`;
+
+          const listEl = document.getElementById('moneyTransactionsList');
+          if (appState.transactions.length === 0) {
+            listEl.innerHTML = `<div class="text-xs text-gray-500 py-2">Операций пока нет.</div>`;
+            return;
+          }
+
+          listEl.innerHTML = appState.transactions
+            .map((tx) => {
+              const isExp = tx.type === 'expense';
+              return `
+                <div class="flex items-center justify-between gap-2 bg-canvas border border-lineSoft rounded-xl px-3 py-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-white truncate">${escapeHtml(tx.category)} · <span class="font-mono font-normal text-gray-400">${escapeHtml(tx.date)}</span></div>
+                    <div class="text-gray-400 truncate mt-0.5">${escapeHtml(tx.comment || '')}</div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-num font-semibold ${isExp ? 'text-rose-400' : 'text-emerald-400'}">
+                      ${isExp ? '-' : '+'}${formatRub(tx.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      data-del-tx="${tx.id}"
+                      class="del-tx-btn text-gray-500 hover:text-rose-400 font-mono px-1.5 py-1 rounded-lg hover:bg-cardAlt transition cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          listEl.querySelectorAll('.del-tx-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = Number(btn.getAttribute('data-del-tx'));
+              appState.transactions = appState.transactions.filter((t) => t.id !== id);
+              saveState('сегодня, локально');
+              renderMoney();
+              showToast('Операция удалена.');
+            });
+          });
+        }
+
+        // =====================================================================
+        // РЕНДЕР И ЛОГИКА ЭКРАНА 03 · FITNESS (БЕЗ ТОННАЖА)
+        // =====================================================================
+        function renderFitness() {
+          document.getElementById('workoutCurrentDate').textContent = appState.workout.date || TODAY_DATE;
+          document.getElementById('workoutProgramInput').value = appState.workout.program || '';
+
+          const statusBadge = document.getElementById('fitnessDayStatusBadge');
+          const activeBtn = document.getElementById('btnMarkWorkoutActive');
+          const restBtn = document.getElementById('btnMarkWorkoutRest');
+
+          if (appState.workout.isRest) {
+            statusBadge.textContent = 'Отдых';
+            statusBadge.className = 'text-xs font-medium px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30';
+            restBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-white text-gray-950 border border-white transition cursor-pointer';
+            activeBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-canvas text-gray-400 hover:text-white border border-line transition cursor-pointer';
+          } else {
+            statusBadge.textContent = 'Тренировка';
+            statusBadge.className = 'text-xs font-medium px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            activeBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-white text-gray-950 border border-white transition cursor-pointer';
+            restBtn.className = 'py-2 px-3 rounded-xl text-xs font-semibold bg-canvas text-gray-400 hover:text-white border border-line transition cursor-pointer';
+          }
+
+          document.getElementById('fitnessSetsCounter').textContent = `${appState.workout.sets.length} подходов`;
+
+          const setsContainer = document.getElementById('fitnessSetsList');
+          if (appState.workout.sets.length === 0) {
+            setsContainer.innerHTML = `<div class="text-xs text-gray-500 py-1">Подходов пока нет.</div>`;
+          } else {
+            setsContainer.innerHTML = appState.workout.sets
+              .map(
+                (s, i) => `
+                <div class="flex items-center justify-between gap-2 bg-canvas border border-lineSoft rounded-xl px-3 py-2 text-xs">
+                  <div class="min-w-0">
+                    <span class="font-mono text-gray-500 mr-1.5">#${i + 1}</span>
+                    <span class="font-medium text-white">${escapeHtml(s.exercise)}</span>
+                    <span class="font-num text-gray-400 ml-2">${s.weight} кг × ${s.reps}</span>
+                  </div>
+                  <button
+                    type="button"
+                    data-del-set="${s.id}"
+                    class="del-set-btn text-gray-500 hover:text-rose-400 font-mono px-1.5 py-1 rounded-lg hover:bg-cardAlt transition cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              `
+              )
+              .join('');
+
+            setsContainer.querySelectorAll('.del-set-btn').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = Number(btn.getAttribute('data-del-set'));
+                appState.workout.sets = appState.workout.sets.filter((s) => s.id !== id);
+                appState.workout.dirty = appState.workout.sets.length > 0;
+                saveState('сегодня, локально');
+                renderFitness();
+                showToast('Подход удалён.');
+              });
+            });
+          }
+
+          const histContainer = document.getElementById('fitnessHistoryList');
+          if (appState.workoutHistory.length === 0) {
+            histContainer.innerHTML = `<div class="text-xs text-gray-500 py-1">История пока пуста.</div>`;
+          } else {
+            histContainer.innerHTML = appState.workoutHistory
+              .map(
+                (h) => `
+                <div class="flex items-center justify-between gap-2 bg-canvas border border-lineSoft rounded-xl px-3 py-2 text-xs">
+                  <div>
+                    <span class="font-medium text-white">${escapeHtml(h.label)}</span>
+                    <span class="font-mono text-[11px] text-gray-500 ml-2">${escapeHtml(h.date)}</span>
+                  </div>
+                  <span class="flex items-center gap-2 shrink-0">
+                    <span class="font-mono text-[11px] text-gray-300">${h.isRest ? 'Отдых' : `${h.setsCount} подходов`}</span>
+                    <button
+                      type="button"
+                      data-del-history="${h.id}"
+                      aria-label="Удалить запись"
+                      class="del-history-btn text-gray-500 hover:text-rose-400 font-mono px-1.5 py-1 rounded-lg hover:bg-cardAlt transition cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                </div>
+              `
+              )
+              .join('');
+
+            histContainer.querySelectorAll('.del-history-btn').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-del-history');
+                appState.workoutHistory = appState.workoutHistory.filter((h) => String(h.id) !== id);
+                saveState('сегодня, локально');
+                renderFitness();
+                showToast('Запись удалена.');
+              });
+            });
+          }
+        }
+
+        // =====================================================================
+        // РЕНДЕР И ЛОГИКА ЭКРАНА 04 · ENG NOTES
+        // =====================================================================
+        function getNoteStatusClass(status) {
+          if (status === 'Закреплено') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+          if (status === 'Разобрано') return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+          if (status === 'Повторить') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+          return 'bg-gray-700/40 text-gray-300 border-line';
+        }
+
+        function fillNoteForm(note) {
+          document.getElementById('noteTitleField').value = note.title || '';
+          document.getElementById('noteDisciplineField').value = note.discipline || 'Физика';
+          document.getElementById('noteStatusField').value = note.status || 'Новый';
+          document.getElementById('noteEssenceField').value = note.essence || '';
+          document.getElementById('noteFormulasField').value = note.formulas || '';
+          document.getElementById('notePracticeField').value = note.practice || '';
+          document.getElementById('noteQuestionsField').value = note.questions || '';
+        }
+
+        function renderNotes() {
+          const search = (document.getElementById('notesSearchInput').value || '').trim().toLowerCase();
+          const disc = document.getElementById('notesDisciplineFilter').value;
+          const status = document.getElementById('notesStatusFilter').value;
+
+          const filtered = appState.notes.filter((n) => {
+            if (disc !== 'Все' && n.discipline !== disc) return false;
+            if (status !== 'Все' && n.status !== status) return false;
+            if (search) {
+              const blob = [n.title, n.discipline, n.essence, n.formulas, n.practice].join(' ').toLowerCase();
+              if (!blob.includes(search)) return false;
+            }
+            return true;
+          });
+
+          const listContainer = document.getElementById('notesListContainer');
+          if (filtered.length === 0) {
+            listContainer.innerHTML = `<div class="text-xs text-gray-500 py-2">Конспектов не найдено.</div>`;
+          } else {
+            listContainer.innerHTML = filtered
+              .map((n) => {
+                const active = !appState.noteCreating && appState.selectedNoteId === n.id;
+                return `
+                  <button
+                    type="button"
+                    data-select-note="${n.id}"
+                    class="select-note-btn w-full text-left rounded-xl p-3 border transition cursor-pointer ${
+                      active ? 'bg-cardAlt border-gray-400' : 'bg-canvas border-lineSoft hover:border-line'
+                    }"
+                  >
+                    <div class="flex items-start justify-between gap-2">
+                      <span class="text-xs font-semibold text-white leading-snug">${escapeHtml(n.title)}</span>
+                      <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-md border ${getNoteStatusClass(n.status)}">${escapeHtml(n.status)}</span>
+                    </div>
+                    <div class="text-[11px] text-sky-400 mt-1">${escapeHtml(n.discipline)}</div>
+                  </button>
+                `;
+              })
+              .join('');
+
+            listContainer.querySelectorAll('.select-note-btn').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                appState.selectedNoteId = Number(btn.getAttribute('data-select-note'));
+                appState.noteCreating = false;
+                appState.noteEditing = false;
+                renderNotes();
+              });
+            });
+          }
+
+          const readView = document.getElementById('noteReadView');
+          const formView = document.getElementById('noteForm');
+          const inspectorTitle = document.getElementById('noteInspectorTitle');
+
+          if (appState.noteCreating || appState.noteEditing) {
+            readView.classList.add('hidden');
+            formView.classList.remove('hidden');
+            inspectorTitle.textContent = appState.noteCreating ? 'Новый конспект' : 'Редактирование';
+            return;
+          }
+
+          readView.classList.remove('hidden');
+          formView.classList.add('hidden');
+          inspectorTitle.textContent = 'Конспект';
+
+          const current = appState.notes.find((n) => n.id === appState.selectedNoteId) || appState.notes[0];
+          if (!current) {
+            readView.innerHTML = `<div class="text-xs text-gray-500">Нет выбранного конспекта.</div>`;
+            return;
+          }
+          appState.selectedNoteId = current.id;
+
+          readView.innerHTML = `
+            <div class="pb-2 border-b border-lineSoft">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-sm font-semibold text-white">${escapeHtml(current.title)}</h3>
+                <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-md border ${getNoteStatusClass(current.status)}">${escapeHtml(current.status)}</span>
+              </div>
+              <div class="text-[11px] text-sky-400 mt-1">${escapeHtml(current.discipline)}</div>
+            </div>
+
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5 space-y-1">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Суть</div>
+              <div class="text-xs text-gray-200 whitespace-pre-line">${escapeHtml(current.essence || '—')}</div>
+            </div>
+
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5 space-y-1">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Формулы и величины</div>
+              <div class="font-num text-xs text-emerald-300 whitespace-pre-line">${escapeHtml(current.formulas || '—')}</div>
+            </div>
+
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5 space-y-1">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Практика и ограничения</div>
+              <div class="text-xs text-gray-200 whitespace-pre-line">${escapeHtml(current.practice || '—')}</div>
+            </div>
+
+            <div class="bg-canvas border border-lineSoft rounded-xl p-2.5 space-y-1">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-gray-500">Вопросы для самопроверки</div>
+              <div class="text-xs text-gray-300 whitespace-pre-line">${escapeHtml(current.questions || '—')}</div>
+            </div>
+          `;
+        }
+
+        function renderCurrentScreen(screen) {
+          if (screen === 'digest') renderDigest();
+          else if (screen === 'money') renderMoney();
+          else if (screen === 'fitness') renderFitness();
+          else if (screen === 'notes') renderNotes();
+          else if (screen === 'library') renderLibrary();
+        }
+
+        // =====================================================================
+        // ПРИВЯЗКА СОБЫТИЙ
+        // =====================================================================
+        document.getElementById('btnCloseToast').addEventListener('click', () => {
+          document.getElementById('toastBox').classList.add('hidden');
+        });
+
+        document.querySelectorAll('[data-nav-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setActiveScreen(btn.getAttribute('data-nav-tab'));
+          });
+        });
+
+        document.querySelectorAll('[data-go-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setActiveScreen(btn.getAttribute('data-go-tab'));
+          });
+        });
+
+        // Синхронизация, сброс, JSON экспорт/импорт
+        document.getElementById('btnManualSync').addEventListener('click', () => {
+          const timeStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+          saveState(`синхронизировано в ${timeStr}`);
+          showToast('Состояние сохранено и синхронизировано.');
+        });
+
+        document.getElementById('btnResetAll').addEventListener('click', () => {
+          localStorage.removeItem(STORAGE_KEY);
+          appState = getDefaultState();
+          Object.keys(LIBRARY).forEach(closeLibraryForm);
+          currentCandidates = [];
+          document.getElementById('quickLogInput').value = '';
+          document.getElementById('parsedCandidatesBox').classList.add('hidden');
+          saveState('сброшено, локально');
+          setActiveScreen('digest');
+          showToast('Данные сброшены.');
+        });
+
+        document.getElementById('btnExportJson').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `life-os-${TODAY_DATE}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('JSON экспортирован.');
+        });
+
+        document.getElementById('btnImportJson').addEventListener('click', () => {
+          document.getElementById('jsonFileInput').click();
+        });
+
+        document.getElementById('jsonFileInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const imported = JSON.parse(String(reader.result || '{}'));
+              appState = Object.assign(getDefaultState(), imported);
+              Object.keys(LIBRARY).forEach(closeLibraryForm);
+              migrateLibrary();
+              rollWorkoutDay();
+              rollStudyDay();
+              saveState('импортировано из JSON');
+              renderCurrentScreen(appState.activeScreen);
+              showToast('JSON импортирован.');
+            } catch (err) {
+              showToast('Некорректный JSON-файл.');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Цитата в шапке Digest
+        document.getElementById('btnCycleQuote').addEventListener('click', () => {
+          appState.quoteIndex = (appState.quoteIndex + 1) % QUOTES.length;
+          appState.quoteText = QUOTES[appState.quoteIndex];
+          saveState();
+          renderDigest();
+        });
+
+        document.getElementById('btnEditQuoteToggle').addEventListener('click', () => {
+          document.getElementById('quoteInput').value = appState.quoteText;
+          document.getElementById('quoteEditBox').classList.remove('hidden');
+        });
+
+        document.getElementById('btnCancelQuote').addEventListener('click', () => {
+          document.getElementById('quoteEditBox').classList.add('hidden');
+        });
+
+        document.getElementById('btnSaveQuote').addEventListener('click', () => {
+          const val = document.getElementById('quoteInput').value.trim();
+          if (!val) {
+            showToast('Цитата не может быть пустой.');
+            return;
+          }
+          appState.quoteText = val;
+          document.getElementById('quoteEditBox').classList.add('hidden');
+          saveState();
+          renderDigest();
+          showToast('Цитата обновлена.');
+        });
+
+        // Быстрый лог
+        document.getElementById('btnParseLog').addEventListener('click', () => {
+          const text = document.getElementById('quickLogInput').value;
+          currentCandidates = parseDailyLogText(text);
+          renderParsedCandidates(currentCandidates);
+        });
+
+        document.getElementById('btnClearLog').addEventListener('click', () => {
+          document.getElementById('quickLogInput').value = '';
+          currentCandidates = [];
+          document.getElementById('parsedCandidatesBox').classList.add('hidden');
+        });
+
+        document.getElementById('btnSaveParsedToDb').addEventListener('click', () => {
+          saveSelectedCandidatesToDb();
+        });
+
+        // Money события
+        document.getElementById('txTypeExpenseBtn').addEventListener('click', () => {
+          appState.txType = 'expense';
+          syncTxTypeButtons();
+        });
+
+        document.getElementById('txTypeIncomeBtn').addEventListener('click', () => {
+          appState.txType = 'income';
+          syncTxTypeButtons();
+        });
+
+        document.getElementById('moneyForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const amount = parseFloat(document.getElementById('txAmountInput').value);
+          const date = document.getElementById('txDateInput').value || TODAY_DATE;
+          const category = document.getElementById('txCategorySelect').value;
+          const comment = document.getElementById('txCommentInput').value.trim();
+
+          if (isNaN(amount) || amount <= 0) {
+            showToast('Укажи сумму больше нуля.');
+            return;
+          }
+
+          appState.transactions.unshift({
+            id: Date.now() + Math.random(),
+            type: appState.txType,
+            amount,
+            category,
+            date,
+            comment
+          });
+
+          document.getElementById('txAmountInput').value = '';
+          document.getElementById('txCommentInput').value = '';
+          saveState('сегодня, локально');
+          renderMoney();
+          showToast('Операция сохранена.');
+        });
+
+        // Fitness события
+        document.getElementById('btnMarkWorkoutActive').addEventListener('click', () => {
+          appState.workout.isRest = false;
+          appState.workout.dirty = true;
+          if (!appState.workout.program || appState.workout.program.toLowerCase().includes('отдых')) {
+            appState.workout.program = 'Fullbody A';
+          }
+          saveState('сегодня, локально');
+          renderFitness();
+        });
+
+        document.getElementById('btnMarkWorkoutRest').addEventListener('click', () => {
+          appState.workout.isRest = true;
+          appState.workout.dirty = true;
+          appState.workout.program = document.getElementById('workoutProgramInput').value.trim() || 'Отдых';
+          saveState('сегодня, локально');
+          renderFitness();
+        });
+
+        document.getElementById('workoutProgramInput').addEventListener('input', (e) => {
+          appState.workout.program = e.target.value;
+          appState.workout.dirty = true;
+          saveState();
+        });
+
+        document.getElementById('setAddForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const exercise = document.getElementById('setExerciseInput').value.trim();
+          const weight = parseFloat(document.getElementById('setWeightInput').value);
+          const reps = parseInt(document.getElementById('setRepsInput').value, 10);
+
+          if (!exercise || isNaN(weight) || weight < 0 || isNaN(reps) || reps <= 0) {
+            showToast('Проверь поля подхода.');
+            return;
+          }
+
+          appState.workout.isRest = false;
+          appState.workout.dirty = true;
+          appState.workout.sets.push({
+            id: Date.now() + Math.random(),
+            exercise,
+            weight,
+            reps
+          });
+
+          document.getElementById('setWeightInput').value = '';
+          document.getElementById('setRepsInput').value = '';
+          saveState('сегодня, локально');
+          renderFitness();
+          showToast('Подход добавлен.');
+        });
+
+        document.getElementById('btnArchiveWorkoutSession').addEventListener('click', () => {
+          const prog = document.getElementById('workoutProgramInput').value.trim() || (appState.workout.isRest ? 'Отдых' : 'Тренировка');
+          appState.workoutHistory.unshift({
+            id: Date.now(),
+            date: appState.workout.date || TODAY_DATE,
+            label: prog,
+            setsCount: appState.workout.sets.length,
+            isRest: Boolean(appState.workout.isRest)
+          });
+          appState.workout.dirty = false;
+          saveState('сегодня, локально');
+          renderFitness();
+          showToast('Запись добавлена в историю.');
+        });
+
+        // Library события
+        Object.entries(LIBRARY).forEach(([type, cfg]) => {
+          document.getElementById(`btnNew${cfg.kind}`).addEventListener('click', () => openLibraryForm(type, null));
+          document.getElementById(`btnCancel${cfg.kind}`).addEventListener('click', () => closeLibraryForm(type));
+          document.getElementById(`form${cfg.kind}`).addEventListener('submit', (e) => {
+            e.preventDefault();
+            const data = {};
+            Object.entries(cfg.fields).forEach(([key, id]) => {
+              const value = document.getElementById(id).value.trim();
+              data[key] = key === 'pages' || key === 'total' ? parseInt(value, 10) || 0 : value;
+            });
+            if (!data.title) {
+              showToast('Укажи название.');
+              return;
+            }
+            if (data.total && data.pages > data.total) data.pages = data.total;
+            data.updated = Date.now();
+            const list = appState.library[type];
+            const existing = list.find((x) => x.id === editingId[type]);
+            if (existing) Object.assign(existing, data);
+            else list.unshift(Object.assign({ id: Date.now() + Math.random() }, data));
+            closeLibraryForm(type);
+            saveState('сегодня, локально');
+            renderLibrary();
+            showToast('Сохранено.');
+          });
+        });
+
+        // Eng Notes события
+        document.getElementById('notesSearchInput').addEventListener('input', renderNotes);
+        document.getElementById('notesDisciplineFilter').addEventListener('change', renderNotes);
+        document.getElementById('notesStatusFilter').addEventListener('change', renderNotes);
+
+        document.getElementById('btnNewNote').addEventListener('click', () => {
+          appState.noteCreating = true;
+          appState.noteEditing = true;
+          fillNoteForm({
+            title: '',
+            discipline: 'Физика',
+            status: 'Новый',
+            essence: '',
+            formulas: '',
+            practice: '',
+            questions: ''
+          });
+          renderNotes();
+        });
+
+        document.getElementById('btnToggleNoteEdit').addEventListener('click', () => {
+          if (appState.noteCreating || appState.noteEditing) {
+            appState.noteCreating = false;
+            appState.noteEditing = false;
+            renderNotes();
+            return;
+          }
+          const current = appState.notes.find((n) => n.id === appState.selectedNoteId);
+          if (!current) return;
+          appState.noteEditing = true;
+          fillNoteForm(current);
+          renderNotes();
+        });
+
+        document.getElementById('btnCancelNoteForm').addEventListener('click', () => {
+          appState.noteCreating = false;
+          appState.noteEditing = false;
+          renderNotes();
+        });
+
+        document.getElementById('noteForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('noteTitleField').value.trim();
+          if (!title) {
+            showToast('Укажи заголовок конспекта.');
+            return;
+          }
+
+          const data = {
+            title,
+            discipline: document.getElementById('noteDisciplineField').value,
+            status: document.getElementById('noteStatusField').value,
+            essence: document.getElementById('noteEssenceField').value.trim(),
+            formulas: document.getElementById('noteFormulasField').value.trim(),
+            practice: document.getElementById('notePracticeField').value.trim(),
+            questions: document.getElementById('noteQuestionsField').value.trim()
+          };
+
+          if (appState.noteCreating) {
+            const newId = Date.now();
+            appState.notes.unshift(Object.assign({ id: newId }, data));
+            appState.selectedNoteId = newId;
+            appState.noteCreating = false;
+            appState.noteEditing = false;
+            showToast('Конспект создан.');
+          } else {
+            const idx = appState.notes.findIndex((n) => n.id === appState.selectedNoteId);
+            if (idx !== -1) {
+              const oldTitle = appState.notes[idx].title;
+              appState.dailyStudy.topic = String(appState.dailyStudy.topic || '')
+                .split('; ')
+                .map((t) => (t === oldTitle ? data.title : t))
+                .join('; ');
+              appState.notes[idx] = Object.assign({}, appState.notes[idx], data);
+            }
+            appState.noteEditing = false;
+            showToast('Конспект обновлён.');
+          }
+
+          saveState('сегодня, локально');
+          renderNotes();
+        });
+
+        document.getElementById('btnDeleteNote').addEventListener('click', () => {
+          if (appState.noteCreating) {
+            appState.noteCreating = false;
+            appState.noteEditing = false;
+            renderNotes();
+            return;
+          }
+          appState.notes = appState.notes.filter((n) => n.id !== appState.selectedNoteId);
+          appState.selectedNoteId = appState.notes[0] ? appState.notes[0].id : null;
+          appState.noteEditing = false;
+          syncStudyTopic();
+          saveState('сегодня, локально');
+          renderNotes();
+          showToast('Конспект удалён.');
+        });
+
+        // Смена даты: по таймеру, при возврате в окно и перед любым действием
+        setInterval(refreshToday, 30000);
+        document.addEventListener('visibilitychange', refreshToday);
+        window.addEventListener('focus', refreshToday);
+        document.addEventListener('click', refreshToday, true);
+        document.addEventListener('submit', refreshToday, true);
+
+        // Стартовая отрисовка
+        const migrated = migrateLibrary();
+        const newWorkoutDay = rollWorkoutDay();
+        if (rollStudyDay() || newWorkoutDay || migrated) saveState();
+        document.getElementById('syncStatusText').textContent = `Синхр.: ${appState.lastSync}`;
+        setActiveScreen(appState.activeScreen || 'digest');
+      } catch (err) {
+        // Резервный вывод при критической ошибке инициализации
+        const body = document.body;
+        if (body) {
+          body.innerHTML = `<div style="padding:16px;font-family:monospace;color:#fca5a5;">Ошибка инициализации интерфейса.</div>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
